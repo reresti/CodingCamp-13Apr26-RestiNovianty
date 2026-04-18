@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+
+    <!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial, sans-serif;
+}
+
+body{
+    background:#f4f6f9;
+    padding:20px;
+}
+
+.container{
+    max-width:500px;
+    margin:auto;
+    background:white;
+    padding:20px;
+    border-radius:15px;
+    box-shadow:0 5px 15px rgba(0,0,0,0.1);
+}
+
+h1{
+    text-align:center;
+    margin-bottom:20px;
+    color:#333;
+}
+
+.balance{
+    background:#4CAF50;
+    color:white;
+    padding:15px;
+    border-radius:10px;
+    text-align:center;
+    font-size:22px;
+    margin-bottom:20px;
+}
+
+form{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+
+input, select, button{
+    padding:12px;
+    border-radius:8px;
+    border:1px solid #ccc;
+    font-size:16px;
+}
+
+button{
+    background:#2196F3;
+    color:white;
+    border:none;
+    cursor:pointer;
+}
+
+button:hover{
+    background:#1976D2;
+}
+
+.list-box{
+    margin-top:20px;
+}
+
+.list-box h2{
+    margin-bottom:10px;
+}
+
+.transaction-list{
+    max-height:250px;
+    overflow-y:auto;
+}
+
+.item{
+    background:#f1f1f1;
+    padding:10px;
+    margin-bottom:10px;
+    border-radius:8px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+
+.item-info{
+    font-size:14px;
+}
+
+.delete-btn{
+    background:red;
+    padding:6px 10px;
+    border:none;
+    color:white;
+    border-radius:6px;
+    cursor:pointer;
+}
+
+canvas{
+    margin-top:25px;
+}
+
+.error{
+    color:red;
+    font-size:14px;
+}
+</style>
+
+</head>
+<body>
+    <div class="container">
+    <h1>Catatan Pengeluaran</h1>
+
+    <div class="balance">
+        Total Pengeluaran: Rp <span id="total">0</span>
+    </div>
+
+    <form id="expenseForm">
+        <input type="text" id="name" placeholder="Pengeluaran">
+        <input type="number" id="amount" placeholder="Nominal">
+        
+        <select id="category">
+            <option value="">Pilih Kategori</option>
+            <option value="Food">Makanan</option>
+            <option value="Transport">Transportasi</option>
+            <option value="Fun">Hiburan</option>
+        </select>
+
+        <button type="submit">Simpan</button>
+        <p class="error" id="error"></p>
+    </form>
+
+    <div class="list-box">
+        <h2>List Pengeluaran</h2>
+        <div class="transaction-list" id="list"></div>
+    </div>
+
+    <canvas id="myChart"></canvas>
+</div>
+
+<script>
+let transactions = JSON.parse(localStorage.getItem("expenses")) || [];
+
+const form = document.getElementById("expenseForm");
+const nameInput = document.getElementById("name");
+const amountInput = document.getElementById("amount");
+const categoryInput = document.getElementById("category");
+const list = document.getElementById("list");
+const total = document.getElementById("total");
+const error = document.getElementById("error");
+
+let chart;
+
+// Submit Form
+form.addEventListener("submit", function(e){
+    e.preventDefault();
+
+    const name = nameInput.value.trim();
+    const amount = amountInput.value;
+    const category = categoryInput.value;
+
+    if(name === "" || amount === "" || category === ""){
+        error.textContent = "All fields are required!";
+        return;
+    }
+
+    error.textContent = "";
+
+    const newData = {
+        id: Date.now(),
+        name,
+        amount: Number(amount),
+        category
+    };
+
+    transactions.push(newData);
+    saveData();
+    renderData();
+
+    form.reset();
+});
+
+// Save Local Storage
+function saveData(){
+    localStorage.setItem("expenses", JSON.stringify(transactions));
+}
+
+// Render Data
+function renderData(){
+    list.innerHTML = "";
+
+    transactions.forEach(item => {
+        list.innerHTML += `
+        <div class="item">
+            <div class="item-info">
+                <strong>${item.name}</strong><br>
+                Rp ${item.amount} - ${item.category}
+            </div>
+            <button class="delete-btn" onclick="deleteItem(${item.id})">Hapus</button>
+        </div>
+        `;
+    });
+
+    updateTotal();
+    updateChart();
+}
+
+// Delete Item
+function deleteItem(id){
+    transactions = transactions.filter(item => item.id !== id);
+    saveData();
+    renderData();
+}
+
+// Update Total
+function updateTotal(){
+    const sum = transactions.reduce((acc, item) => acc + item.amount, 0);
+    total.textContent = sum.toLocaleString("id-ID");
+}
+
+// Update Chart
+function updateChart(){
+    const food = transactions
+        .filter(item => item.category === "Food")
+        .reduce((acc, item) => acc + item.amount, 0);
+
+    const transport = transactions
+        .filter(item => item.category === "Transport")
+        .reduce((acc, item) => acc + item.amount, 0);
+
+    const fun = transactions
+        .filter(item => item.category === "Fun")
+        .reduce((acc, item) => acc + item.amount, 0);
+
+    const data = [food, transport, fun];
+
+    if(chart){
+        chart.destroy();
+    }
+
+    const ctx = document.getElementById("myChart");
+
+    chart = new Chart(ctx, {
+        type: "pie",
+        data: {
+            labels: ["Makanan", "Transportasi", "Hiburan"],
+            datasets: [{
+                data: data
+            }]
+        },
+        options: {
+            responsive:true
+        }
+    });
+}
+
+renderData();
+</script>
+</body>
+</html>
